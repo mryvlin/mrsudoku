@@ -43,6 +43,9 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   Board? _hintBoard;
   bool _hintWhyExpanded = false;
 
+  /// Digit pinned via a number-pad long-press (see [SudokuBoardWidget.pinnedDigit]).
+  int? _pinnedDigit;
+
   late ScaffoldMessengerState _messenger;
 
   /// Lets [_showWinDialog] find the board's on-screen rect so the win
@@ -182,6 +185,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                               hintStage: _hintStage,
                               onCellTap: (row, col) =>
                                   ref.read(gameControllerProvider.notifier).selectCell(row, col),
+                              pinnedDigit: _pinnedDigit,
                             ),
                     ),
                   ),
@@ -228,6 +232,10 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                           const SizedBox(height: 12),
                           NumberPadWidget(
                             remainingCounts: remainingCounts,
+                            pinnedDigit: _pinnedDigit,
+                            // Long-press pins a digit; long-pressing it again unpins.
+                            onNumberLongPress: (value) =>
+                                setState(() => _pinnedDigit = _pinnedDigit == value ? null : value),
                             onNumberTap: (value) => ref.read(gameControllerProvider.notifier).inputNumber(value),
                             onEraseTap: () => ref.read(gameControllerProvider.notifier).eraseSelected(),
                           ),
@@ -431,13 +439,17 @@ class _Board extends StatelessWidget {
     required this.hintStep,
     required this.hintStage,
     required this.onCellTap,
+    required this.pinnedDigit,
   });
+
+  final int? pinnedDigit;
 
   @override
   Widget build(BuildContext context) {
     final isClassic = layout == BoardLayout.classic;
     final boardWidget = SudokuBoardWidget(
       key: boardKey,
+      pinnedDigit: pinnedDigit,
       board: board,
       solution: solution,
       selectedRow: selectedRow,

@@ -10,11 +10,19 @@ class NumberPadWidget extends StatelessWidget {
   /// digit's button is greyed out and disabled as a small solving aid.
   final Map<int, int> remainingCounts;
 
+  /// Long-press on a digit; used to pin it for board-wide highlighting.
+  final void Function(int value)? onNumberLongPress;
+
+  /// The currently pinned digit, drawn with a highlighted button.
+  final int? pinnedDigit;
+
   const NumberPadWidget({
     super.key,
     required this.onNumberTap,
     required this.onEraseTap,
     this.remainingCounts = const {},
+    this.onNumberLongPress,
+    this.pinnedDigit,
   });
 
   @override
@@ -30,6 +38,8 @@ class NumberPadWidget extends StatelessWidget {
                 value: value,
                 remaining: remainingCounts[value],
                 onTap: () => onNumberTap(value),
+                onLongPress: onNumberLongPress == null ? null : () => onNumberLongPress!(value),
+                pinned: pinnedDigit == value,
               ),
             ),
           ),
@@ -48,8 +58,17 @@ class _NumberButton extends StatelessWidget {
   final int value;
   final int? remaining;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool pinned;
 
-  const _NumberButton({super.key, required this.value, required this.remaining, required this.onTap});
+  const _NumberButton({
+    super.key,
+    required this.value,
+    required this.remaining,
+    required this.onTap,
+    this.onLongPress,
+    this.pinned = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +76,12 @@ class _NumberButton extends StatelessWidget {
     final disabled = remaining != null && remaining! <= 0;
 
     return Material(
-      color: colors.surfaceContainerHighest,
+      color: pinned ? colors.primaryContainer : colors.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: disabled ? null : onTap,
+        // Still allowed on a fully placed digit: highlighting all its cells is useful too.
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(10),
         child: AspectRatio(
           aspectRatio: 0.75,
@@ -68,7 +89,11 @@ class _NumberButton extends StatelessWidget {
             child: Text(
               '$value',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: disabled ? colors.onSurface.withValues(alpha: 0.3) : colors.onSurface,
+                    color: disabled
+                        ? colors.onSurface.withValues(alpha: 0.3)
+                        : pinned
+                            ? colors.onPrimaryContainer
+                            : colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
             ),

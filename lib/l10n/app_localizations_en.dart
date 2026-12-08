@@ -38,7 +38,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wonTitle => 'Solved! 🎉';
+  String get wonTitle => 'Solved!';
 
   @override
   String wonMessage(String time) {

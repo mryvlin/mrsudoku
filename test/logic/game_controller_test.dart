@@ -11,6 +11,7 @@ import 'package:mrsudoku/models/board_layout.dart';
 import 'package:mrsudoku/models/cell.dart';
 import 'package:mrsudoku/models/difficulty.dart';
 import 'package:mrsudoku/models/game_state.dart';
+import 'package:mrsudoku/services/sound_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 (int, int) _firstEmptyCell(GameState state) {
@@ -713,6 +714,21 @@ void main() {
       expect(state().board.cellAt(0, 8).value, 0);
     });
 
+    test('each auto-filled cell triggers the auto-fill vibration', () async {
+      final sound = _CountingSoundService();
+      final c = ProviderContainer(overrides: [soundServiceProvider.overrideWithValue(sound)]);
+      addTearDown(c.dispose);
+      final ctrl = c.read(gameControllerProvider.notifier);
+      ctrl.restore(twoCellFixture(autoSolveSingles: true));
+      ctrl.selectCell(0, 7);
+
+      ctrl.inputNumber(1); // forces (0, 8) -> 2
+      await waitForAutoSolve();
+
+      expect(c.read(gameControllerProvider)!.board.cellAt(0, 8).value, 2);
+      expect(sound.autoFills, 1);
+    });
+
     test('toggleAutoSolveSingles fills an existing single, without adding its own undo step', () async {
       // (0, 7) is already filled as a *given* here (unlike the cascade
       // tests above, where it's filled by a move), so (0, 8) - candidates
@@ -887,4 +903,11 @@ void main() {
       expect(leaderboard.single.layout, BoardLayout.samurai);
     });
   });
+}
+
+class _CountingSoundService extends SoundService {
+  int autoFills = 0;
+
+  @override
+  void autoFill() => autoFills++;
 }

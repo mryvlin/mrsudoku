@@ -38,7 +38,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get wonTitle => 'Geschafft! 🎉';
+  String get wonTitle => 'Geschafft!';
 
   @override
   String wonMessage(String time) {

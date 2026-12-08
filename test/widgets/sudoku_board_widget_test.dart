@@ -188,4 +188,33 @@ void main() {
       }
     });
   });
+
+  group('matchedDigit', () {
+    final board = Board.fromValues([
+      [5, 3, 0, 0, 7, 0, 0, 0, 0],
+      for (var i = 0; i < 8; i++) List.filled(9, 0),
+    ]);
+
+    SudokuBoardWidget widget({int? pinned, bool highlightEnabled = true}) => SudokuBoardWidget(
+          board: board,
+          solution: null,
+          selectedRow: 0,
+          selectedCol: 0,
+          highlightEnabled: highlightEnabled,
+          highlightColor: HighlightColor.red,
+          showErrors: false,
+          onCellTap: (row, col) {},
+          pinnedDigit: pinned,
+        );
+
+    test('follows the selected cell when nothing is pinned', () {
+      expect(widget().matchedDigit, 5);
+      expect(widget(highlightEnabled: false).matchedDigit, 0);
+    });
+
+    test('a pinned digit wins over the selection, even with highlighting off', () {
+      expect(widget(pinned: 7).matchedDigit, 7);
+      expect(widget(pinned: 7, highlightEnabled: false).matchedDigit, 7);
+    });
+  });
 }

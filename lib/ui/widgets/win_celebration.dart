@@ -1,23 +1,21 @@
 import 'dart:math';
 
 import 'package:flame/components.dart';
-import 'package:flame/effects.dart';
 import 'package:flame/game.dart';
+import 'package:flame/particles.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/board.dart';
 
-/// Shows the solved board "exploding" - every entered digit flies outward
-/// from the cell it was sitting in, spinning and growing as if rushing
-/// toward the viewer - as a full-screen overlay when the player solves the
-/// puzzle. This is the one spot in the app where Flame earns its keep over
-/// plain Flutter widgets - this many independently animated, overlapping
-/// components would be awkward to hand-roll with `AnimatedContainer`/
-/// `Tween`s.
+/// Shows a fireworks show made of the solved board's digits as a full-screen
+/// overlay when the player solves the puzzle: digits launch from their cells
+/// like rockets, trailing sparks, and burst at the top into sparks and small
+/// copies of themselves that fall away. This is the one spot in the app where
+/// Flame earns its keep over plain Flutter widgets.
 ///
 /// [boardRect] must be the board's on-screen rect in global coordinates
-/// (e.g. from a `RenderBox.localToGlobal`/`.size` on the board widget) so
-/// each digit's flight can start exactly where it was showing on screen.
+/// (e.g. from a `RenderBox.localToGlobal` on the board widget) so each rocket
+/// starts exactly where its digit was showing on screen.
 void showWinCelebration(
   BuildContext context, {
   required Board board,
@@ -25,130 +23,199 @@ void showWinCelebration(
 }) {
   final overlay = Overlay.of(context);
   late OverlayEntry entry;
+  // Created once, outside the builder: the overlay rebuilds this entry on
+  // e.g. route changes, and a fresh game per rebuild replayed the show over
+  // the Home screen after leaving the game quickly.
+  final game = _FireworksGame(
+    board: board,
+    boardRect: boardRect,
+    onFinished: () => entry.mounted ? entry.remove() : null,
+  );
   entry = OverlayEntry(
-    builder: (context) => IgnorePointer(
-      child: GameWidget(
-        game: _ExplosionGame(
-          board: board,
-          boardRect: boardRect,
-          onFinished: () => entry.mounted ? entry.remove() : null,
-        ),
-      ),
-    ),
+    builder: (context) => IgnorePointer(child: GameWidget(game: game)),
   );
   overlay.insert(entry);
 }
 
-class _ExplosionGame extends FlameGame {
+const _gravity = 900.0; // px/s², shared by rockets and falling burst debris
+
+const _colors = [
+  Colors.amber,
+  Colors.pinkAccent,
+  Colors.lightBlueAccent,
+  Colors.greenAccent,
+  Colors.deepPurpleAccent,
+  Colors.orangeAccent,
+  Colors.white,
+];
+
+class _FireworksGame extends FlameGame {
   final Board board;
   final Rect boardRect;
   final VoidCallback onFinished;
   final Random _random = Random();
   bool _spawned = false;
 
-  _ExplosionGame({required this.board, required this.boardRect, required this.onFinished});
+  /// The real board stays visible under the overlay, so only a sample of its
+  /// digits needs to launch - keeps the cost the same on Gattai-8's 576 cells
+  /// as on a classic board.
+  static const _maxRockets = 40;
 
-  // GameWidget always paints a DecoratedBox behind the game using this
-  // color (see its use of Game.backgroundColor()), and the default is
-  // opaque black - without this override the "overlay" would black out
-  // the whole screen instead of showing the exploding digits over the
-  // board and win dialog.
+  /// Rockets launch spread over this window, so it reads as a show, not a
+  /// single blast.
+  static const _launchWindow = 1.4;
+
+  _FireworksGame({required this.board, required this.boardRect, required this.onFinished});
+
+  // GameWidget paints its background with this color, and the default is
+  // opaque black - which would black out the board and win dialog.
   @override
   Color backgroundColor() => const Color(0x00000000);
-
-  static const _colors = [
-    Colors.amber,
-    Colors.pinkAccent,
-    Colors.lightBlueAccent,
-    Colors.greenAccent,
-    Colors.deepPurpleAccent,
-    Colors.orangeAccent,
-    Colors.white,
-  ];
 
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
     if (_spawned || size.x == 0) return;
     _spawned = true;
-    _explode();
+    _launchAll();
   }
 
-  void _explode() {
+  void _launchAll() {
     final shape = board.shape;
     final cellSize = boardRect.width / shape.width;
-    final centerX = boardRect.left + boardRect.width / 2;
-    // The painted grid is cellSize * shape.height tall, which can be less
-    // than boardRect.height (the board widget may be given more room than
-    // its aspect ratio needs), so center on the grid rather than the rect.
-    final centerY = boardRect.top + cellSize * shape.height / 2;
+    final cells = [
+      for (final (row, col) in shape.activeCells)
+        if (board.cellAt(row, col).value != 0) (row, col),
+    ]..shuffle(_random);
+    final launched = cells.take(_maxRockets).toList();
+    // Small cells on zoomed-out multi-grid boards would make tiny rockets.
+    final fontSize = max(cellSize * 0.6, 22.0);
 
-    for (final (row, col) in shape.activeCells) {
-      final value = board.cellAt(row, col).value;
-      if (value == 0) continue;
-
-      final x = boardRect.left + (col + 0.5) * cellSize;
-      final y = boardRect.top + (row + 0.5) * cellSize;
-
-      // Direction radially outward from the board's center, so digits fly
-      // apart from where they sat rather than in a uniformly random spray.
-      // A cell right at dead center has a near-zero radial vector, so it
-      // falls back to a random direction instead of an undefined one.
-      var dirX = x - centerX;
-      var dirY = y - centerY;
-      final dist = sqrt(dirX * dirX + dirY * dirY);
-      if (dist < 1) {
-        final angle = _random.nextDouble() * 2 * pi;
-        dirX = cos(angle);
-        dirY = sin(angle);
-      } else {
-        dirX /= dist;
-        dirY /= dist;
-      }
-      // Jitter the angle so the burst doesn't look perfectly symmetric.
-      final jitter = (_random.nextDouble() - 0.5) * (pi / 3);
-      final cosJ = cos(jitter), sinJ = sin(jitter);
-      final jitteredX = dirX * cosJ - dirY * sinJ;
-      final jitteredY = dirX * sinJ + dirY * cosJ;
-
-      final travel = 260 + _random.nextDouble() * 420;
-      final duration = 1.0 + _random.nextDouble() * 0.5;
-      final spinTurns = (_random.nextDouble() - 0.5) * 4;
-
-      final text = TextComponent(
-        text: '$value',
-        position: Vector2(x, y),
-        anchor: Anchor.center,
-        textRenderer: TextPaint(
-          style: TextStyle(
-            fontSize: cellSize * 0.6,
-            fontWeight: FontWeight.w800,
-            color: _colors[_random.nextInt(_colors.length)],
-          ),
+    for (var i = 0; i < launched.length; i++) {
+      final (row, col) = launched[i];
+      final start = Vector2(boardRect.left + (col + 0.5) * cellSize, boardRect.top + (row + 0.5) * cellSize);
+      // Burst somewhere in the upper part of the screen, at least 150px up.
+      final apexY = min(size.y * (0.12 + _random.nextDouble() * 0.3), start.y - 150);
+      final rocket = _Rocket(
+        digit: board.cellAt(row, col).value,
+        color: _colors[_random.nextInt(_colors.length)],
+        fontSize: fontSize,
+        random: _random,
+        position: start,
+        velocity: Vector2(
+          (_random.nextDouble() - 0.5) * 120,
+          -sqrt(2 * _gravity * (start.y - apexY)),
         ),
-      )
-        ..add(MoveByEffect(
-          Vector2(jitteredX, jitteredY) * travel,
-          EffectController(duration: duration, curve: Curves.easeOutCubic),
-        ))
-        // Growing as it flies is what sells "towards the screen" - like the
-        // digit is rushing at the viewer rather than just sliding away.
-        ..add(ScaleEffect.to(
-          Vector2.all(2.5 + _random.nextDouble() * 3),
-          EffectController(duration: duration, curve: Curves.easeIn),
-        ))
-        ..add(RotateEffect.by(
-          spinTurns * 2 * pi,
-          EffectController(duration: duration, curve: Curves.easeOut),
-        ))
-        ..add(OpacityEffect.to(
-          0,
-          EffectController(duration: duration * 0.4, startDelay: duration * 0.55),
-        ));
-
-      add(text);
+      );
+      final delay = _launchWindow * i / launched.length;
+      add(TimerComponent(period: delay + 0.001, removeOnFinish: true, onTick: () => add(rocket)));
     }
 
-    Future<void>.delayed(const Duration(milliseconds: 1700), onFinished);
+    // Last launch + longest climb (~1s on a tall screen) + burst lifetime.
+    Future<void>.delayed(const Duration(milliseconds: 4000), onFinished);
+  }
+}
+
+/// One digit flying up like a firework rocket, trailing sparks, until it
+/// reaches its apex and bursts.
+class _Rocket extends PositionComponent with HasGameReference<_FireworksGame> {
+  final int digit;
+  final Color color;
+  final Random random;
+  final Vector2 velocity;
+  final TextPaint _textPaint;
+  double _sinceSpark = 0;
+
+  _Rocket({
+    required this.digit,
+    required this.color,
+    required double fontSize,
+    required this.random,
+    required this.velocity,
+    required Vector2 position,
+  })  : _textPaint = TextPaint(
+          style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, color: color),
+        ),
+        super(position: position, anchor: Anchor.center);
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    velocity.y += _gravity * dt;
+    position += velocity * dt;
+    angle = sin(position.y / 40) * 0.25; // slight wobble on the way up
+
+    _sinceSpark += dt;
+    while (_sinceSpark > 0.02) {
+      _sinceSpark -= 0.02;
+      game.add(ParticleSystemComponent(position: position.clone(), particle: _trailSpark()));
+    }
+
+    if (velocity.y >= 0) {
+      game.add(ParticleSystemComponent(position: position.clone(), particle: _burst()));
+      removeFromParent();
+    }
+  }
+
+  @override
+  void render(Canvas canvas) => _textPaint.render(canvas, '$digit', Vector2.zero(), anchor: Anchor.center);
+
+  /// A short-lived ember drifting down behind the rocket.
+  Particle _trailSpark() {
+    final radius = 1.2 + random.nextDouble() * 1.8;
+    final lifespan = 0.35 + random.nextDouble() * 0.2;
+    return AcceleratedParticle(
+      lifespan: lifespan,
+      speed: Vector2((random.nextDouble() - 0.5) * 60, 40 + random.nextDouble() * 60),
+      child: _fadingDot(radius, Color.lerp(color, Colors.white, 0.5)!, lifespan),
+    );
+  }
+
+  /// Sparks plus small copies of the digit, flung out in a ring and falling.
+  Particle _burst() {
+    final sparks = Particle.generate(
+      count: 36,
+      lifespan: 1.1,
+      generator: (i) => AcceleratedParticle(
+        speed: _ringVelocity(i, 36, 160, 340),
+        acceleration: Vector2(0, _gravity * 0.35),
+        child: _fadingDot(1.5 + random.nextDouble() * 2, random.nextBool() ? color : Colors.white, 1.1),
+      ),
+    );
+    final miniPaint = TextPaint(
+      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color),
+    );
+    final minis = Particle.generate(
+      count: 6,
+      lifespan: 1.2,
+      generator: (i) => AcceleratedParticle(
+        speed: _ringVelocity(i, 6, 120, 220),
+        acceleration: Vector2(0, _gravity * 0.4),
+        // Shrinks instead of fading: a per-frame alpha would re-layout text.
+        child: ComputedParticle(lifespan: 1.2, renderer: (canvas, p) {
+          final s = 1 - p.progress;
+          canvas.save();
+          canvas.scale(s, s);
+          miniPaint.render(canvas, '$digit', Vector2.zero(), anchor: Anchor.center);
+          canvas.restore();
+        }),
+      ),
+    );
+    // Its own lifespan must cover the longest child, or it cuts them short.
+    return ComposedParticle(lifespan: 1.2, applyLifespanToChildren: false, children: [sparks, minis]);
+  }
+
+  Vector2 _ringVelocity(int i, int count, double minSpeed, double maxSpeed) {
+    final a = 2 * pi * i / count + random.nextDouble() * 0.3;
+    final speed = minSpeed + random.nextDouble() * (maxSpeed - minSpeed);
+    return Vector2(cos(a), sin(a)) * speed;
+  }
+
+  static Particle _fadingDot(double radius, Color color, double lifespan) {
+    final paint = Paint();
+    return ComputedParticle(lifespan: lifespan, renderer: (canvas, p) {
+      paint.color = color.withValues(alpha: 1 - p.progress);
+      canvas.drawCircle(Offset.zero, radius, paint);
+    });
   }
 }

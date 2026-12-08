@@ -42,6 +42,11 @@ class SudokuBoardWidget extends StatelessWidget {
   final HintStep? hintStep;
   final int hintStage;
 
+  /// A digit the player pinned by long-pressing it on the number pad: every
+  /// cell holding it and every note of it is highlighted, regardless of the
+  /// selection and of [highlightEnabled]. `null` when nothing is pinned.
+  final int? pinnedDigit;
+
   /// Soft amber used for hint tints - deliberately not the player's chosen
   /// highlight color, so a hint never reads as a selection.
   static const hintColor = hintAmber;
@@ -59,9 +64,15 @@ class SudokuBoardWidget extends StatelessWidget {
     this.hintFocusUnit,
     this.hintStep,
     this.hintStage = 1,
+    this.pinnedDigit,
   });
 
   bool get _hasSelection => selectedRow != null && selectedCol != null;
+
+  /// The digit whose cells and notes are highlighted: the pinned one if
+  /// set, else the selected cell's value (when highlighting is on), else 0.
+  int get matchedDigit =>
+      pinnedDigit ?? (highlightEnabled && _hasSelection ? board.cellAt(selectedRow!, selectedCol!).value : 0);
 
   static bool _matchesFocus(UnitKind kind, HintUnitType focus) => switch (focus) {
         HintUnitType.row => kind == UnitKind.row,
@@ -104,8 +115,7 @@ class SudokuBoardWidget extends StatelessWidget {
 
   Map<(int, int), _CellVisual> _buildVisuals(ThemeData theme, Color resolvedHighlight) {
     final shape = board.shape;
-    final selectedValue = _hasSelection ? board.cellAt(selectedRow!, selectedCol!).value : 0;
-    final highlightedValue = highlightEnabled ? selectedValue : 0;
+    final highlightedValue = matchedDigit;
     final visuals = <(int, int), _CellVisual>{};
 
     final hint = hintStep;
@@ -126,8 +136,7 @@ class SudokuBoardWidget extends StatelessWidget {
       final cell = board.cellAt(row, col);
       final isSelected = _hasSelection && row == selectedRow && col == selectedCol;
       final isPeer = highlightEnabled && !isSelected && isPeerHighlighted(row, col);
-      final isSameValue =
-          highlightEnabled && !isSelected && selectedValue != 0 && cell.value == selectedValue;
+      final isSameValue = !isSelected && highlightedValue != 0 && cell.value == highlightedValue;
       final hasMatchingNote =
           highlightedValue != 0 && cell.isEmpty && cell.notes.contains(highlightedValue);
       final isError = showErrors &&
@@ -200,8 +209,7 @@ class SudokuBoardWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final resolvedHighlight = highlightColor.resolve(theme.brightness);
     final visuals = _buildVisuals(theme, resolvedHighlight);
-    final highlightedValue =
-        highlightEnabled && _hasSelection ? board.cellAt(selectedRow!, selectedCol!).value : 0;
+    final highlightedValue = matchedDigit;
 
     return AspectRatio(
       aspectRatio: shape.width / shape.height,

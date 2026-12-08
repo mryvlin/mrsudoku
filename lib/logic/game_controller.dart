@@ -642,6 +642,7 @@ class GameController extends Notifier<GameState?> {
         }
 
         state = newState;
+        _sound.autoFill();
         if (newState.isWon) {
           await saveNow();
         } else {

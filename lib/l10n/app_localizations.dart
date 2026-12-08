@@ -149,7 +149,7 @@ abstract class AppLocalizations {
   /// Title of the dialog shown when the puzzle is solved.
   ///
   /// In de, this message translates to:
-  /// **'Geschafft! 🎉'**
+  /// **'Geschafft!'**
   String get wonTitle;
 
   /// Body of the win dialog.

@@ -35,7 +35,7 @@
     }
   },
 
-  "wonTitle": "Geschafft! 🎉",
+  "wonTitle": "Geschafft!",
   "@wonTitle": {"description": "Title of the dialog shown when the puzzle is solved."},
 
   "wonMessage": "Du hast das Rätsel in {time} gelöst.",

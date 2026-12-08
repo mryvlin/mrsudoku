@@ -23,6 +23,12 @@ class SoundService {
     HapticFeedback.vibrate();
   }
 
+  /// A short buzz for each cell auto-solve fills in.
+  void autoFill() {
+    if (!enabled) return;
+    HapticFeedback.lightImpact();
+  }
+
   void win() {
     if (!enabled) return;
     SystemSound.play(SystemSoundType.click);

@@ -9,7 +9,7 @@
   "difficultyLevelLabel": "Difficulty",
   "pause": "Pause",
   "gameTitle": "Sudoku - {difficulty}",
-  "wonTitle": "Solved! 🎉",
+  "wonTitle": "Solved!",
   "wonMessage": "You solved the puzzle in {time}.",
   "gameOverTitle": "Game Over",
   "gameOverMessage": "You reached the mistake limit.",

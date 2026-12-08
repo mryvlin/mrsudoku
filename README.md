@@ -166,7 +166,8 @@ test/
   respects your pencil marks: digits you've crossed out of a cell's notes
   count as eliminated, and removing a note re-runs it, so a cell you've
   narrowed down to one digit gets filled in. Cells without notes use their
-  legal candidates.
+  legal candidates. Each auto-filled cell gives a short vibration (tied
+  to the sound setting).
 - Cell selection via tap/click (tapping the already-selected cell
   deselects it), number pad (1-9 + erase), works with touch and mouse
   alike.
@@ -174,6 +175,8 @@ test/
   candidates automatically).
 - Highlighting of row/column/box and matching numbers (can be turned off),
   with a selectable accent color (red/orange/green/blue/purple/teal).
+  Long-pressing a digit on the number pad pins it: every cell and note
+  holding that digit stays highlighted until it's long-pressed again.
 - Error display (can be turned off) and mistake counter with a configurable
   limit.
 - Undo/redo, timer (pausable).
